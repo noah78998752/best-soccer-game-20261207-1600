@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Night League Soccer — Crimson vs Azure</title>
 <style>
+  /* Display type is bundled in the repo (game/fonts/) and loaded locally:
+     nothing is fetched from a CDN at runtime, the game stays fully offline. */
+  @font-face {
+    font-family: 'Anton';
+    src: url('./fonts/anton.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Russo One';
+    src: url('./fonts/russo-one.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; }
   body { display: flex; align-items: center; justify-content: center; }
   #game { display: block; touch-action: none; }

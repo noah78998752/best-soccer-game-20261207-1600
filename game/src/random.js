@@ -15,8 +15,3 @@ export function mulberry32(seed) {
 export function range(rng, min, max) {
   return min + rng() * (max - min);
 }
-
-/** Pick one item from an array with a generator. */
-export function pick(rng, items) {
-  return items[Math.floor(rng() * items.length)];
-}

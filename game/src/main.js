@@ -4,7 +4,7 @@
 // screenshots are reproducible renders of the game's own code.
 import { VIEW } from './config.js';
 import { createWorld, startMatch, step, PHASE_END, PHASE_GOAL, PHASE_PLAY, PHASE_TITLE } from './world.js';
-import { draw } from './render.js';
+import { draw, refreshOverlays } from './render.js';
 import { installInput, moveDirection, takeActions, takeClick } from './input.js';
 import { playClick, playGoalCheer, playKick, playWhistle, unlockAudio } from './audio.js';
 import { stageShot } from './shots.js';
@@ -13,11 +13,12 @@ const STEP = 1 / 60;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const statusEl = document.getElementById('status');
-
 const params = new URLSearchParams(window.location.search);
 const shotName = params.get('shot');
 const seed = Number.parseInt(params.get('seed') || '1', 10) || 1;
-const shotMode = shotName !== null;
+// The stands/title/end bakes use the bundled fonts: rebuild them once loaded,
+// so the ad boards and title never stay stuck in fallback type.
+document.fonts.ready.then(refreshOverlays).catch(() => {});
 
 /** Fit the 1280x720 game into the window, letterboxed. */
 function resize() {
@@ -33,11 +34,9 @@ window.addEventListener('resize', () => { scale = resize(); });
 
 function announce(world) {
   if (!statusEl) return;
-  const text = world.phase === PHASE_END
-    ? `Full time. Crimson ${world.score.crimson}, Azure ${world.score.azure}. ${world.message}`
-    : world.phase === PHASE_GOAL
-      ? `Goal for ${world.goalTeam}. Crimson ${world.score.crimson}, Azure ${world.score.azure}.`
-      : `Crimson ${world.score.crimson}, Azure ${world.score.azure}.`;
+  const score = `Crimson ${world.score.crimson}, Azure ${world.score.azure}.`;
+  const text = world.phase === PHASE_END ? `Full time. ${score} ${world.message}`
+    : world.phase === PHASE_GOAL ? `Goal for ${world.goalTeam}. ${score}` : score;
   if (statusEl.textContent !== text) statusEl.textContent = text;
 }
 
@@ -56,17 +55,24 @@ function render(world, t) {
   return draw(ctx, world, t);
 }
 
-if (shotMode) {
+if (shotName !== null) {
   // One frozen frame: staged synchronously at load, drawn at a fixed time so the
-  // render does not depend on when the screenshot is taken.
+  // render does not depend on when the screenshot is taken. The first paint waits
+  // for the bundled display fonts, so a screenshot never catches fallback type.
+  const fontsReady = Promise.all([
+    document.fonts.load('40px Anton'),
+    document.fonts.load('16px "Russo One"'),
+  ]).catch(() => {});
   const world = stageShot(shotName, seed);
-  render(world, 1.0);
-  window.addEventListener('load', () => render(world, 1.0));
-  // Keep repainting the same frame in case the shot lands after a resize.
-  const repaint = () => { render(world, 1.0); requestAnimationFrame(repaint); };
-  requestAnimationFrame(repaint);
+  fontsReady.then(() => {
+    render(world, 1.0);
+    // Keep repainting the same frame in case the shot lands after a resize.
+    const repaint = () => { render(world, 1.0); requestAnimationFrame(repaint); };
+    requestAnimationFrame(repaint);
+  });
 } else {
   const world = createWorld(1);
+  const idle = { move: { x: 0, y: 0 }, shoot: false, pass: false, tackle: false, sprint: false };
   let buttons = [];
   let last = performance.now();
   let acc = 0;
@@ -83,39 +89,23 @@ if (shotMode) {
       const hit = buttons.find((b) => logical.x >= b.x && logical.x <= b.x + b.w && logical.y >= b.y && logical.y <= b.y + b.h);
       if (hit) {
         playClick();
-        if (hit.id === 'start' || hit.id === 'restart') {
-          startMatch(world);
-          playWhistle(2);
-        }
+        if (hit.id === 'start' || hit.id === 'restart') { startMatch(world); playWhistle(2); }
       }
     }
-    if (actions.start && world.phase === PHASE_TITLE) {
-      startMatch(world);
-      playWhistle(2);
-    }
-    if (actions.restart && world.phase === PHASE_END) {
-      startMatch(world);
-      playWhistle(2);
-    }
-    if (world.phase === PHASE_PLAY || world.phase === PHASE_GOAL) {
-      acc += elapsed;
-      while (acc >= STEP) {
-        acc -= STEP;
-        const events = step(world, STEP, {
-          move: moveDirection(),
-          shoot: actions.shoot,
-          pass: actions.pass,
-          tackle: actions.tackle,
-          sprint: actions.sprint,
-        });
-        actions.shoot = false;
-        actions.pass = false;
-        actions.tackle = false;
-        handleEvents(events);
-      }
-    } else if (world.phase === PHASE_TITLE || world.phase === PHASE_END) {
-      // Gentle idle drift so the title and full-time screens stay alive.
-      step(world, STEP, { move: { x: 0, y: 0 }, shoot: false, pass: false, tackle: false, sprint: false });
+    if (actions.start && world.phase === PHASE_TITLE) { startMatch(world); playWhistle(2); }
+    if (actions.restart && world.phase === PHASE_END) { startMatch(world); playWhistle(2); }
+    // Fixed steps through the accumulator in every phase: the title and
+    // full-time idle drift used to run once per frame, so they drifted at
+    // different speeds on 30Hz, 60Hz and 120Hz displays.
+    acc += elapsed;
+    while (acc >= STEP) {
+      acc -= STEP;
+      const live = world.phase === PHASE_PLAY || world.phase === PHASE_GOAL;
+      const events = step(world, STEP, live
+        ? { move: moveDirection(), shoot: actions.shoot, pass: actions.pass, tackle: actions.tackle, sprint: actions.sprint }
+        : idle);
+      actions.shoot = false; actions.pass = false; actions.tackle = false;
+      handleEvents(events);
     }
     buttons = render(world, world.time);
     announce(world);

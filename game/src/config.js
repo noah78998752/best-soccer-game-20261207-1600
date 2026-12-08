@@ -16,7 +16,6 @@ export const TEAM = {
     main: '#e63946',
     dark: '#8f1d27',
     light: '#ff7a85',
-    trim: '#ffffff',
     attacksRight: true,
   },
   azure: {
@@ -26,13 +25,12 @@ export const TEAM = {
     main: '#2f7fe0',
     dark: '#174a8f',
     light: '#7fb8ff',
-    trim: '#ffffff',
     attacksRight: false,
   },
 };
 
 export const BALL = { radius: 9, friction: 0.4, maxSpeed: 980, collectSpeed: 300 };
-export const PLAYER = { radius: 15, accel: 1500, maxSpeed: 235, sprintMult: 1.35, dribbleMult: 1.0, chaseMult: 0.88 };
+export const PLAYER = { radius: 15, maxSpeed: 235, sprintMult: 1.35, chaseMult: 0.88 };
 export const SHOOT = { power: 760, rise: 170, range: 320, cooldown: 0.45 };
 export const PASS = { power: 520, cooldown: 0.4 };
 export const TACKLE = { range: 34, cooldown: 1.6, loosePower: 320, success: 0.45 };
@@ -47,5 +45,3 @@ export const FORMATION = [
   { role: 'MF', along: 0.48, across: 0.5, speed: 1.0 },
   { role: 'FW', along: 0.68, across: 0.5, speed: 1.05 },
 ];
-
-export const SHOT_NAMES = ['start', 'play', 'goal', 'end'];
